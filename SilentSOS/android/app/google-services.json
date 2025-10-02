@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "708952928399",
+    "project_id": "silentsos-2a969",
+    "storage_bucket": "silentsos-2a969.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:708952928399:android:c79dfe674a8d79242ac0fa",
+        "android_client_info": {
+          "package_name": "com.g8.silentsos"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAI7me_y_VbsPKciY2mWv4KjkW1uFaAKuA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

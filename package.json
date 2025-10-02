@@ -1,0 +1,38 @@
+{
+  "name": "silent-sos",
+  "version": "1.0.0",
+  "description": "SilentSOS Backend API with Express + SQLite + Sequelize",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "express",
+    "sequelize",
+    "sqlite",
+    "firebase",
+    "silent-sos"
+  ],
+  "author": "Meirie",
+  "license": "ISC",
+  "dependencies": {
+    "@react-native-firebase/app": "^23.4.0",
+    "@react-native-firebase/messaging": "^23.4.0",
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "firebase": "^12.3.0",
+    "firebase-admin": "^13.5.0",
+    "sequelize": "^6.37.7",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "sqlite3": "^5.1.7"
+  },
+  "devDependencies": {
+    "@react-native-community/cli": "^20.0.2",
+    "@react-native-community/cli-platform-android": "^20.0.2",
+    "nodemon": "^3.1.0"
+  }
+}

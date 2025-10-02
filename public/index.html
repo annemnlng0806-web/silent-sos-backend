@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Silent SOS</title>
+  <style>
+    body { font-family: Arial, sans-serif; display:flex; flex-direction:column; align-items:center; padding:20px; }
+    .sos-btn { width:220px; height:220px; border-radius:50%; background:#e53935; color:white; font-size:32px; border:none; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 18px rgba(0,0,0,0.2); }
+    .status { margin-top:20px; }
+    .small { font-size:14px; color:#444; margin-top:8px; }
+  </style>
+</head>
+<body>
+  <h1>Silent SOS</h1>
+  <button id="sosBtn" class="sos-btn">SOS</button>
+  <div class="status" id="status">Initializing...</div>
+  <div class="small">Hold the SOS button for 2 seconds to send (prevents accidental sends)</div>
+
+  <!-- Socket.IO client served from server -->
+  <script src="/socket.io/socket.io.js"></script>
+
+  <!-- Firebase compat libs -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-messaging-compat.js"></script>
+
+  <script>
+    // --- PUT FIREBASE CONFIG HERE (from Firebase console -> Project settings -> SDK config) ---
+    const firebaseConfig = {
+      apiKey: "AIzaSyAwWA2ySs6redkCchF2HQjuymf11fLb1SY",
+      authDomain: "silentsos-2a969.firebaseapp.com",
+      projectId: "silentsos-2a969",
+      messagingSenderId: "708952928399",
+      appId: "1:708952928399:web:82c63e4970c84d9b2ac0fa"
+    };
+    // VAPID public key (from Firebase Cloud Messaging->Web configuration)
+    const VAPID_KEY_PUBLIC = "BGczyNM4GnNboaF6ZWAyfmC99A3kAVP3tbywhzijKTLuBELwcsngwVtCxO_sI2p3UlCxOQl5E1QyPmiGCCwlL5A";
+
+    firebase.initializeApp(firebaseConfig);
+    const messaging = firebase.messaging();
+
+    const statusEl = document.getElementById('status');
+
+    async function registerForPush() {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          statusEl.textContent = 'Notification permission denied';
+          return;
+        }
+        const token = await messaging.getToken({ vapidKey: VAPID_KEY_PUBLIC });
+        console.log('FCM token:', token);
+        statusEl.textContent = 'FCM token obtained';
+
+        // send token to backend
+        await fetch('/api/register-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token, userId: 'user1', deviceInfo: navigator.userAgent })
+        });
+      } catch (e) {
+        console.error('FCM register error', e);
+        statusEl.textContent = 'Error registering for push: ' + e.message;
+      }
+    }
+
+    // Handle foreground messages
+    messaging.onMessage(payload => {
+      console.log('Foreground message', payload);
+      const title = payload.notification?.title || 'Alert';
+      const body = payload.notification?.body || '';
+      // Show visual message in page
+      statusEl.textContent = `${title} — ${body}`;
+      // Vibrate
+      if (navigator.vibrate) navigator.vibrate([300,100,300]);
+      // Flash screen briefly (visual attention)
+      flashScreen();
+    });
+
+    // simple screen flash
+    function flashScreen() {
+      const el = document.createElement('div');
+      el.style.position = 'fixed';
+      el.style.left = 0; el.style.top = 0; el.style.width = '100%'; el.style.height = '100%';
+      el.style.background = 'rgba(255,255,0,0.6)';
+      el.style.zIndex = 9999;
+      document.body.appendChild(el);
+      setTimeout(()=> el.remove(), 300);
+    }
+
+    // Socket.IO to listen for real-time new_alert
+    const socket = io();
+    socket.on('new_alert', data => {
+      console.log('socket new_alert', data);
+      statusEl.textContent = `New alert: ${data.category || ''} ${data.message || ''}`;
+      if (navigator.vibrate) navigator.vibrate([200,100,200]);
+      flashScreen();
+    });
+
+    // SOS button with hold-to-confirm
+    const sosBtn = document.getElementById('sosBtn');
+    let holdTimer = null;
+    sosBtn.addEventListener('touchstart', startHold);
+    sosBtn.addEventListener('mousedown', startHold);
+    sosBtn.addEventListener('touchend', cancelHold);
+    sosBtn.addEventListener('mouseup', cancelHold);
+    sosBtn.addEventListener('mouseleave', cancelHold);
+
+    function startHold(e) {
+      e.preventDefault();
+      statusEl.textContent = 'Hold to confirm...';
+      holdTimer = setTimeout(() => {
+        sendSOS();
+      }, 2000);
+    }
+    function cancelHold(e) {
+      if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; statusEl.textContent = 'Cancelled'; }
+    }
+
+    async function sendSOS() {
+      statusEl.textContent = 'Sending SOS...';
+      // get location (if allowed)
+      navigator.geolocation.getCurrentPosition(async pos => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        try {
+          const resp = await fetch('/api/send-alert', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-admin-secret': 'USER_LOCAL_SECRET' // for demo: replace with server admin secret or set a public endpoint for user sends
+            },
+            body: JSON.stringify({
+              sender: 'user1',
+              category: 'Medical',
+              message: 'I need help',
+              lat, lng,
+              // adminSecret only required if server enforces it. For real app, create separate endpoint for user-sent alerts or implement auth.
+            })
+          });
+          const data = await resp.json();
+          console.log('send-alert response', data);
+          statusEl.textContent = 'SOS sent';
+          if (navigator.vibrate) navigator.vibrate([500,200,500]);
+        } catch (err) {
+          console.error(err);
+          statusEl.textContent = 'Error sending SOS: ' + err.message;
+        }
+      }, async err => {
+        // If location denied or fails, still send without lat/lng
+        console.warn('geolocation error', err);
+        try {
+          await fetch('/api/send-alert', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-admin-secret': 'USER_LOCAL_SECRET' },
+            body: JSON.stringify({ sender: 'user1', category: 'Medical', message: 'I need help (no location)' })
+          });
+          statusEl.textContent = 'SOS sent (no location)';
+        } catch (e) {
+          statusEl.textContent = 'Error sending SOS: ' + e.message;
+        }
+      }, { enableHighAccuracy: true, timeout: 5000 });
+    }
+
+    // Try register for push on load after user gesture
+    window.addEventListener('load', () => {
+      // ask for permission after clicking anywhere (some browsers require user gesture)
+      document.body.addEventListener('click', function once() {
+        registerForPush();
+        document.body.removeEventListener('click', once);
+      });
+      statusEl.textContent = 'Tap anywhere to initialize push notifications';
+    });
+
+    // Optional: function to toggle flashlight (works on some mobile browsers)
+    async function toggleTorch(on = true) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }});
+        const track = stream.getVideoTracks()[0];
+        if (track.getCapabilities && track.getCapabilities().torch) {
+          await track.applyConstraints({ advanced: [{ torch: on }] });
+        }
+        // stop stream quickly
+        track.stop();
+      } catch (e) {
+        console.warn('Torch not supported:', e);
+      }
+    }
+  </script>
+</body>
+</html>

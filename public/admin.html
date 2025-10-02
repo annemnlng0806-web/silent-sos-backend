@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><title>Admin - Silent SOS</title></head>
+<body>
+  <h1>Admin Send Alert</h1>
+  <form id="form">
+    <input id="category" placeholder="Category" value="Emergency"/><br/>
+    <input id="sender" placeholder="Sender" value="Admin"/><br/>
+    <textarea id="message" placeholder="Message">Testing alert</textarea><br/>
+    <button type="submit">Send Alert</button>
+  </form>
+  <div id="result"></div>
+  <script>
+    const form = document.getElementById('form');
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const payload = {
+        sender: document.getElementById('sender').value,
+        category: document.getElementById('category').value,
+        message: document.getElementById('message').value
+      };
+      const res = await fetch('/api/send-alert', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-secret': prompt('Enter admin secret:')
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      document.getElementById('result').innerText = JSON.stringify(data);
+    });
+  </script>
+</body>
+</html>
